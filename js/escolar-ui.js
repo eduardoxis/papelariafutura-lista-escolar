@@ -77,6 +77,98 @@ function baixar(blob, nome) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
+function desenharDadosClientePdf(pdf, { x, y, largura, numero, cliente, colegio, turma, emissao, validade, vendedor }) {
+  const azul = [0, 53, 146];
+  const cinza = [58, 63, 72];
+  const faixa = [230, 240, 252];
+  const meio = x + largura / 2;
+  const pad = 5;
+  const cabecalho = 10;
+  const linha = 5.2;
+  const formatar = (valor) => formatarTextoPdf(String(valor ?? "—")).toLocaleUpperCase("pt-BR");
+  const larguraCampo = largura / 2 - pad * 2;
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(10);
+  const nomeLinhas = pdf.splitTextToSize(formatar(cliente || "Consumidor final"), larguraCampo - 8);
+  const colLinhas = colegio ? pdf.splitTextToSize(formatar(colegio), larguraCampo - 21) : [];
+  const turmaLinhas = turma ? pdf.splitTextToSize(formatar(turma), larguraCampo - 17) : [];
+  const emissaoLinhas = pdf.splitTextToSize(formatar(emissao), larguraCampo - 24);
+  const validadeLinhas = pdf.splitTextToSize(formatar(validade), larguraCampo - 24);
+  const vendedorLinhas = pdf.splitTextToSize(formatar(vendedor), larguraCampo - 24);
+  const alturaColuna = Math.max(
+    nomeLinhas.length * 5 +
+      (colegio ? Math.max(5, colLinhas.length * 4.6) : 0) +
+      (turma ? Math.max(5, turmaLinhas.length * 4.6) : 0),
+    (emissaoLinhas.length + validadeLinhas.length + vendedorLinhas.length) * 4.6 + 2.2,
+  );
+  const altura = cabecalho + pad + alturaColuna + pad;
+  const tituloY = y + 6.8;
+
+  pdf.setFillColor(255, 255, 255);
+  pdf.roundedRect(x, y, largura, altura, 2, 2, "F");
+  pdf.setFillColor(...faixa);
+  pdf.roundedRect(x, y, largura, cabecalho + 1, 2, 2, "F");
+  pdf.setFillColor(255, 255, 255);
+  pdf.rect(x, y + cabecalho - 1, largura, 2, "F");
+
+  // Ícone minimalista de cliente.
+  pdf.setDrawColor(...azul);
+  pdf.setLineWidth(0.45);
+  pdf.circle(x + pad + 2.4, y + 3.4, 1.35, "S");
+  pdf.roundedRect(x + pad + 0.4, y + 5, 4, 2.9, 1, 1, "S");
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(10);
+  pdf.setTextColor(...azul);
+  pdf.text("CLIENTE", x + pad + 8, tituloY);
+
+  // Ícone minimalista de documento.
+  const docX = meio + pad;
+  pdf.roundedRect(docX, y + 1.3, 4.8, 7.2, 0.6, 0.6, "S");
+  pdf.line(docX + 1, y + 4, docX + 3.8, y + 4);
+  pdf.line(docX + 1, y + 5.5, docX + 3.8, y + 5.5);
+  pdf.line(docX + 1, y + 7, docX + 3.2, y + 7);
+  pdf.text(`LISTA Nº ${numero || "—"}`, docX + 8, tituloY);
+
+  const desenharValor = (valor, px, py, maxW, tamanho = 8.5, negrito = false) => {
+    pdf.setFont("helvetica", negrito ? "bold" : "normal");
+    pdf.setFontSize(tamanho);
+    pdf.setTextColor(...(negrito ? azul : cinza));
+    const linhas = pdf.splitTextToSize(formatar(valor), maxW);
+    pdf.text(linhas, px, py);
+    return Math.max(1, linhas.length) * (tamanho * 0.42);
+  };
+  const esquerda = x + pad;
+  let ly = y + cabecalho + pad + 3;
+  ly += desenharValor(cliente || "Consumidor final", esquerda, ly, larguraCampo, 10, true) + 1.3;
+  for (const [rotulo, valor, desconto] of [["COLÉGIO:", colegio, 21], ["TURMA:", turma, 17]]) {
+    if (!valor) continue;
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(8.5);
+    pdf.setTextColor(...azul);
+    pdf.text(rotulo, esquerda, ly);
+    ly += desenharValor(valor, esquerda + desconto, ly, larguraCampo - desconto, 8.5) + 1.1;
+  }
+
+  const direita = meio + pad;
+  const desenharCampo = (rotulo, valor, py) => {
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(8.5);
+    pdf.setTextColor(...azul);
+    pdf.text(rotulo, direita, py);
+    const offset = pdf.getTextWidth(rotulo) + 1.2;
+    return desenharValor(valor, direita + offset, py, larguraCampo - offset, 8.5) + 1.1;
+  };
+  let ry = y + cabecalho + pad + 3;
+  ry += desenharCampo("EMISSÃO:", emissao, ry);
+  ry += desenharCampo("VALIDADE:", validade, ry);
+  desenharCampo("VENDEDOR:", vendedor, ry);
+
+  pdf.setDrawColor(139, 160, 188);
+  pdf.setLineWidth(0.35);
+  pdf.line(meio, y + 0.7, meio, y + altura - 0.7);
+  pdf.roundedRect(x, y, largura, altura, 2, 2, "S");
+  return y + altura;
+}
 async function pdfOrcamento(itens, avisos, orcamento) {
   if (!window.jspdf?.jsPDF)
     throw new Error("Não foi possível carregar o gerador de PDF. Verifique a conexão.");
@@ -124,47 +216,24 @@ async function pdfOrcamento(itens, avisos, orcamento) {
     avisos.length > 0 ||
     linhas.some(({ item, preco }) => !item.emFalta && !Number.isInteger(preco));
 
-  const dadosCliente = [orcamento?.cliente || "Consumidor final"];
-  if (orcamento?.cnpj) dadosCliente.push("CNPJ: " + orcamento.cnpj);
-  if (orcamento?.colegio) dadosCliente.push("COLÉGIO: " + orcamento.colegio);
-  if (orcamento?.turma) dadosCliente.push("TURMA: " + orcamento.turma);
-  tabelaPdf({
-    margin: margens,
-    startY: alturaArte(artes[0]) + 5,
-    theme: "plain",
-    head: [["CLIENTE", orcamento?.numero ? "LISTA Nº " + orcamento.numero : "LISTA ESCOLAR"]],
-    body: [
-      [
-        dadosCliente.join("\n"),
-        "EMISSÃO: " +
-          data({ dateStyle: "short" }) +
-          "\nVALIDADE: " +
-          prazo.formatada +
-          " (" +
-          validade +
-          ")\nVENDEDOR: CARLOS EDUARDO - 1006",
-      ],
-    ],
-    styles: {
-      fontSize: 10,
-      cellPadding: 4,
-      textColor: [38, 52, 76],
-      fillColor: [250, 252, 255],
-      valign: "top",
-    },
-    headStyles: {
-      fontSize: 9,
-      fontStyle: "bold",
-      textColor: azul,
-      fillColor: [239, 245, 252],
-      cellPadding: { top: 3, right: 4, bottom: 3, left: 4 },
-    },
-    columnStyles: { 0: { cellWidth: 112 }, 1: { cellWidth: 76 } },
+  const inicioTabela = desenharDadosClientePdf(pdf, {
+    x: 11,
+    y: alturaArte(artes[0]) + 5,
+    largura: largura - 22,
+    numero: orcamento?.numero,
+    cliente: orcamento?.cnpj
+      ? `${orcamento?.cliente || "Consumidor final"} · CNPJ: ${orcamento.cnpj}`
+      : orcamento?.cliente,
+    colegio: orcamento?.colegio,
+    turma: orcamento?.turma,
+    emissao: data({ dateStyle: "short" }),
+    validade: `${prazo.formatada} (${validade})`,
+    vendedor: "CARLOS EDUARDO - 1006",
   });
 
   tabelaPdf({
     margin: margens,
-    startY: pdf.lastAutoTable.finalY + 7,
+    startY: inicioTabela + 7,
     theme: "grid",
     head: [
       [
