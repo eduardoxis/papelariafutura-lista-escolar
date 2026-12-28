@@ -3,7 +3,7 @@
 // ============================================================
 // Sobe a versão do cache sempre que alterar arquivos estáticos
 // para forçar os usuários a receberem a versão nova.
-const CACHE_VERSION = "papelariafutura-lista-escolar-v2";
+const CACHE_VERSION = "papelariafutura-lista-escolar-v3";
 const CACHE_NAME = `papelariafutura-lista-escolar-${CACHE_VERSION}`;
 
 const APP_SHELL = [

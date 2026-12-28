@@ -2006,6 +2006,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
     },
   });
   document.addEventListener("navegacao", (e) => {
+    if (e.detail.page === "nova-lista") reset();
     if (e.detail.page === "produtos-escolares") {
       renderProdutos();
       executar(produtosPage, carregarProdutos);
