@@ -82,9 +82,8 @@ function desenharDadosClientePdf(pdf, { x, y, largura, numero, cliente, colegio,
   const cinza = [58, 63, 72];
   const faixa = [230, 240, 252];
   const meio = x + largura / 2;
-  const pad = 5;
-  const cabecalho = 10;
-  const linha = 5.2;
+  const pad = 3.5;
+  const cabecalho = 8.5;
   const formatar = (valor) => formatarTextoPdf(String(valor ?? "—")).toLocaleUpperCase("pt-BR");
   const larguraCampo = largura / 2 - pad * 2;
   pdf.setFont("helvetica", "bold");
@@ -96,18 +95,18 @@ function desenharDadosClientePdf(pdf, { x, y, largura, numero, cliente, colegio,
   const validadeLinhas = pdf.splitTextToSize(formatar(validade), larguraCampo - 24);
   const vendedorLinhas = pdf.splitTextToSize(formatar(vendedor), larguraCampo - 24);
   const alturaColuna = Math.max(
-    nomeLinhas.length * 5 +
-      (colegio ? Math.max(5, colLinhas.length * 4.6) : 0) +
-      (turma ? Math.max(5, turmaLinhas.length * 4.6) : 0),
-    (emissaoLinhas.length + validadeLinhas.length + vendedorLinhas.length) * 4.6 + 2.2,
+    nomeLinhas.length * 4.6 +
+      (colegio ? Math.max(4, colLinhas.length * 4.1) : 0) +
+      (turma ? Math.max(4, turmaLinhas.length * 4.1) : 0),
+    (emissaoLinhas.length + validadeLinhas.length + vendedorLinhas.length) * 4.1 + 1.5,
   );
   const altura = cabecalho + pad + alturaColuna + pad;
   const tituloY = y + 6.8;
 
   pdf.setFillColor(255, 255, 255);
-  pdf.roundedRect(x, y, largura, altura, 2, 2, "F");
+  pdf.roundedRect(x, y, largura, altura, 1.6, 1.6, "F");
   pdf.setFillColor(...faixa);
-  pdf.roundedRect(x, y, largura, cabecalho + 1, 2, 2, "F");
+  pdf.roundedRect(x, y, largura, cabecalho + 1, 1.6, 1.6, "F");
   pdf.setFillColor(255, 255, 255);
   pdf.rect(x, y + cabecalho - 1, largura, 2, "F");
 
@@ -164,9 +163,9 @@ function desenharDadosClientePdf(pdf, { x, y, largura, numero, cliente, colegio,
   desenharCampo("VENDEDOR:", vendedor, ry);
 
   pdf.setDrawColor(139, 160, 188);
-  pdf.setLineWidth(0.35);
+  pdf.setLineWidth(0.25);
   pdf.line(meio, y + 0.7, meio, y + altura - 0.7);
-  pdf.roundedRect(x, y, largura, altura, 2, 2, "S");
+  pdf.roundedRect(x, y, largura, altura, 1.6, 1.6, "S");
   return y + altura;
 }
 async function pdfOrcamento(itens, avisos, orcamento) {
