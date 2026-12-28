@@ -51,8 +51,8 @@ export function lerCatalogo(texto, json) {
 }
 
 export function revisarImportacao(registros, catalogo) {
-  if (!registros.length || registros.length > 200)
-    throw new Error("Importe de 1 a 200 produtos por arquivo.");
+  if (!registros.length || registros.length > 1000)
+    throw new Error("Importe de 1 a 1.000 produtos por arquivo.");
   const chave = (p) => normalizar(p.nome) + "|" + normalizar(p.unidade);
   const existentes = new Set(catalogo.map(chave)),
     vistos = new Set();

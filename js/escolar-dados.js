@@ -629,7 +629,7 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
     async produto_importar({ produtos, duplicados }) {
       admin();
       const unicos = new Map();
-      for (const valor of produtos.slice(0, 200)) {
+      for (const valor of produtos.slice(0, 1000)) {
         const p = validarProduto(valor);
         unicos.set(await chaveProduto(p), p);
       }
