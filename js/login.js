@@ -35,6 +35,12 @@ if (!firebaseConfigurado) {
   [btnLogin, btnEsqueciSenha, btnEnviarReset].forEach((botao) => {
     if (botao) botao.disabled = true;
   });
+} else {
+  // Ao reabrir /login.html, aguarda a restauração da persistência local e
+  // volta direto ao sistema quando a sessão ainda estiver autenticada.
+  auth.authStateReady().then(() => {
+    if (auth.currentUser) window.location.replace("/index.html");
+  });
 }
 
 const toggleSenha = document.getElementById("toggleSenha");
