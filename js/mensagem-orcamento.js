@@ -2,7 +2,7 @@ export function mensagemOrcamento(
   cliente,
   data = new Date(),
   {
-    loja = "Papelaria Futura",
+    loja = "Papelaria Futura do Centro",
     listaEscolar = false,
     totalCentavos = null,
   } = {},
