@@ -1,0 +1,30 @@
+{
+  "indexes": [
+    {
+      "fields": [
+        {
+          "fieldPath": "dono",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "criadoEm",
+          "order": "DESCENDING"
+        }
+      ],
+      "collectionGroup": "escolar_orcamentos",
+      "queryScope": "COLLECTION"
+    }
+  ],
+  "fieldOverrides": [
+    {
+      "fieldPath": "dados",
+      "collectionGroup": "escolar_originais",
+      "indexes": []
+    },
+    {
+      "fieldPath": "itens",
+      "collectionGroup": "escolar_orcamentos",
+      "indexes": []
+    }
+  ]
+}

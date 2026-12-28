@@ -1,0 +1,9 @@
+{
+  "name": "papelariafutura-lista-escolar",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "description": "Sistema independente de listas escolares da Papelaria Futura"
+}
