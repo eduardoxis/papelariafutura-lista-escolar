@@ -22,7 +22,8 @@ export function abrirEnvioEscolar(
     totalCentavos,
   });
   let arquivo,
-    ocupado = false;
+    ocupado = false,
+    preservarDialogDuranteCompartilhamento = false;
   const botoesPdf = [...dialog.querySelectorAll("[data-es-pdf]")];
   if (prepararPdf) {
     botoesPdf.forEach((b) => (b.disabled = true));
@@ -108,11 +109,20 @@ export function abrirEnvioEscolar(
         if (arquivo && navigator.canShare?.({ files: [arquivo] })) {
           status.textContent =
             "Escolha o WhatsApp e o contato do cliente na janela de compartilhamento.";
-          await navigator.share({
-            files: [arquivo],
-            text: campo.value,
-            title: "Orçamento escolar — Papelaria Futura",
-          });
+          preservarDialogDuranteCompartilhamento = true;
+          dialog.close();
+          try {
+            await navigator.share({
+              files: [arquivo],
+              text: campo.value,
+              title: "Orçamento escolar — Papelaria Futura",
+            });
+          } finally {
+            if (dialog.isConnected) {
+              dialog.showModal();
+              preservarDialogDuranteCompartilhamento = false;
+            }
+          }
           status.textContent =
             "Compartilhamento concluído. Confira o envio na conversa com o cliente.";
         } else if (arquivo) {
@@ -138,7 +148,9 @@ export function abrirEnvioEscolar(
       ocupado = false;
     }
   });
-  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.addEventListener("close", () => {
+    if (!preservarDialogDuranteCompartilhamento) dialog.remove();
+  });
   document.body.append(dialog);
   dialog.showModal();
   return dialog;
