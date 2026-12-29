@@ -793,38 +793,39 @@ export function iniciarEscolar(isAdmin, endpoint) {
       throw erro;
     }
   }
-  function mostrarPromptListaJson() {
-    document.querySelector(".es-prompt-lista-json[open]")?.close();
-    const dialog = document.createElement("dialog");
-    dialog.className = "es-dialog es-prompt-lista-json";
-    dialog.setAttribute("aria-labelledby", "es-json-prompt-titulo");
-    dialog.innerHTML =
-      '<header class="modal-header"><h2 class="modal-title" id="es-json-prompt-titulo">Prompt para o GPT — Lista escolar</h2><button type="button" class="modal-close" aria-label="Fechar">×</button></header><div class="modal-body"><p>Copie este prompt e envie ao GPT junto com a lista. Depois, baixe o arquivo .json e use Importar JSON aqui.</p><textarea id="es-prompt-lista-json" name="es-prompt-lista-json" class="field-input field-input--plain" rows="16" readonly aria-label="Prompt da lista escolar"></textarea><p role="status" class="es-nota"></p></div><footer class="modal-footer"><button type="button" class="btn-secondary" data-copiar-prompt>Copiar prompt</button><button type="button" class="btn-ghost" data-fechar-prompt>Fechar</button></footer>';
-    const campo = dialog.querySelector("textarea");
-    campo.value = PROMPT_LISTA_ESCOLAR;
-    dialog.querySelector(".modal-close").onclick = () => dialog.close();
-    dialog.querySelector("[data-fechar-prompt]").onclick = () => dialog.close();
-    const copiarPrompt = async () => {
-      let copiou = false;
+  function mostrarToastPrompt(mensagem, erro = false) {
+    document.querySelector(".es-prompt-toast")?.remove();
+    const toast = document.createElement("div");
+    toast.className = "es-prompt-toast";
+    toast.dataset.erro = erro ? "true" : "false";
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+    toast.textContent = mensagem;
+    document.body.append(toast);
+    window.setTimeout(() => toast.remove(), 3500);
+  }
+  async function mostrarPromptListaJson() {
+    let copiou = false;
+    try {
+      await navigator.clipboard.writeText(PROMPT_LISTA_ESCOLAR);
+      copiou = true;
+    } catch {
+      const campoTemporario = document.createElement("textarea");
+      campoTemporario.value = PROMPT_LISTA_ESCOLAR;
+      campoTemporario.setAttribute("readonly", "");
+      campoTemporario.style.position = "fixed";
+      campoTemporario.style.opacity = "0";
+      document.body.append(campoTemporario);
+      campoTemporario.select();
       try {
-        await navigator.clipboard.writeText(campo.value);
-        copiou = true;
-      } catch {
-        campo.focus();
-        campo.select();
-        try {
-          copiou = document.execCommand("copy");
-        } catch {}
-      }
-      dialog.querySelector("[role=status]").textContent = copiou
-        ? "Prompt copiado. Cole no GPT junto com a lista."
-        : "Selecione o texto e copie manualmente.";
-    };
-    dialog.querySelector("[data-copiar-prompt]").onclick = copiarPrompt;
-    dialog.addEventListener("close", () => dialog.remove(), { once: true });
-    document.body.append(dialog);
-    dialog.showModal();
-    void copiarPrompt();
+        copiou = document.execCommand("copy");
+      } catch {}
+      campoTemporario.remove();
+    }
+    mostrarToastPrompt(
+      copiou ? "Mensagem copiada com sucesso" : "Não foi possível copiar a mensagem",
+      !copiou,
+    );
   }
   async function importarListaJson(arquivo, nova = false) {
     if (estaOcupado()) throw Error("Aguarde a operação em andamento.");
