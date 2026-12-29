@@ -311,16 +311,17 @@
 .es-prompt-toast {
   position: fixed;
   z-index: 9999;
-  right: max(20px, env(safe-area-inset-right, 0px));
-  bottom: max(20px, env(safe-area-inset-bottom, 0px));
-  max-width: min(420px, calc(100vw - 32px));
-  padding: 13px 18px;
-  border: 1px solid #a7f3d0;
-  border-radius: 12px;
-  background: #ecfdf5;
-  color: #065f46;
-  box-shadow: 0 10px 30px rgb(15 23 42 / 18%);
-  font-weight: 650;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  top: max(14px, env(safe-area-inset-top, 0px));
+  max-width: min(280px, calc(100vw - 28px));
+  padding: 8px 12px;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  background: #f0fdf4;
+  color: #166534;
+  box-shadow: 0 3px 10px rgb(15 23 42 / 10%);
+  font-size: 0.82rem;
+  font-weight: 550;
   pointer-events: none;
 }
 .es-prompt-toast[data-erro="true"] {
