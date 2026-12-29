@@ -804,7 +804,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
     campo.value = PROMPT_LISTA_ESCOLAR;
     dialog.querySelector(".modal-close").onclick = () => dialog.close();
     dialog.querySelector("[data-fechar-prompt]").onclick = () => dialog.close();
-    dialog.querySelector("[data-copiar-prompt]").onclick = async () => {
+    const copiarPrompt = async () => {
       let copiou = false;
       try {
         await navigator.clipboard.writeText(campo.value);
@@ -820,9 +820,11 @@ export function iniciarEscolar(isAdmin, endpoint) {
         ? "Prompt copiado. Cole no GPT junto com a lista."
         : "Selecione o texto e copie manualmente.";
     };
+    dialog.querySelector("[data-copiar-prompt]").onclick = copiarPrompt;
     dialog.addEventListener("close", () => dialog.remove(), { once: true });
     document.body.append(dialog);
     dialog.showModal();
+    void copiarPrompt();
   }
   async function importarListaJson(arquivo, nova = false) {
     if (estaOcupado()) throw Error("Aguarde a operação em andamento.");
