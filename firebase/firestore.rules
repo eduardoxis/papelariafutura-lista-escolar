@@ -178,8 +178,8 @@ service cloud.firestore {
         get(/databases/$(database)/documents/escolar_orcamentos/$(id)).data.fase == 'Excluindo';
     }
     match /escolar_config/{id} {
-      allow get: if request.auth != null &&
-        (id.matches('^resumos-v1-[a-zA-Z0-9_-]{12,128}$') || resource.data.dono == request.auth.uid);
+      // O marcador é consultado antes de existir; ele contém apenas o estado da migração.
+      allow get: if request.auth != null && id.matches('^resumos-v1-[a-zA-Z0-9_-]{12,128}$');
       allow list: if false;
       allow create, update: if request.auth != null && id.matches('^resumos-v1-[a-zA-Z0-9_-]{12,128}$') &&
         request.resource.data.keys().hasOnly(['dono','concluido']) &&
