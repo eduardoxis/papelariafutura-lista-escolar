@@ -281,10 +281,16 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
     );
   }
 
-  async function lerOrcamento(snap) {
+  async function lerOrcamento(snap, itensFornecidos = null) {
     if (!snap.exists()) throw new Error("Orçamento não encontrado.");
     const o = registro(snap);
-    const itens = o.itens.slice(0, MAX_ITENS).flatMap((i) => {
+    let origemItens = Array.isArray(itensFornecidos) ? itensFornecidos : o.itens;
+    if (!Array.isArray(itensFornecidos) && !origemItens?.length) {
+      const detalhes = await obter(doc(snap.ref, "escolar_detalhes", "itens"));
+      if (detalhes.exists() && Array.isArray(detalhes.data().itens))
+        origemItens = detalhes.data().itens;
+    }
+    const itens = (origemItens || []).slice(0, MAX_ITENS).flatMap((i) => {
       try {
         return [itemEscolar(i)];
       } catch {
@@ -421,12 +427,20 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
       for (let i = 0; i < arquivo.partes; i++)
         partes.push([arquivoRef(ref, arquivo.id, i), a.base64.slice(i * PARTES, (i + 1) * PARTES)]);
     }
+    const desconto = corpo.desconto;
     await registrarPrecos(ref, itens, tabela, forcar);
+    const idsPreco = [...new Set(itens.map((item) => item.produtoId).filter(Boolean))];
+    const precosResumo = new Map(
+      await Promise.all(
+        idsPreco.map(async (id) => [id, (await obterHistorico(preco(ref, tabela, id))).data()]),
+      ),
+    );
+    const descontoSalvo = desconto ?? base.desconto;
+    const resumoLista = resumir(aplicarPrecos(itens, precosResumo), descontoSalvo);
     let alteracoesSalvas;
     await runTransaction(db, async (tx) => {
       versaoAtual(await tx.get(ref), corpo.versao);
       for (const [r, dados] of partes) tx.set(r, { dados });
-      const desconto = corpo.desconto;
       if (
         desconto &&
         (!["real", "percentual"].includes(desconto.tipo) ||
@@ -464,8 +478,9 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
         validade,
         observacao,
         telefone,
-        ...(desconto ? { desconto } : {}),
-        itens,
+        ...(descontoSalvo ? { desconto: descontoSalvo } : {}),
+        resumoLista,
+        itens: [],
         tabela,
         arquivos,
         avisos: forcar
@@ -474,6 +489,7 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
         fase: "Em revisão",
         versao: base.versao + 1,
       };
+      tx.set(doc(ref, "escolar_detalhes", "itens"), { itens });
       tx.update(ref, alteracoesSalvas);
     });
     return lerOrcamento({
@@ -481,7 +497,7 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
       ref,
       exists: () => true,
       data: () => ({ ...base, ...alteracoesSalvas }),
-    });
+    }, itens);
   }
 
   async function excluirOrcamento(ref, versao) {
@@ -490,7 +506,7 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
       const base = versaoAtual(anterior, versao);
       if (base.fase !== "Excluindo") tx.update(ref, { fase: "Excluindo", versao: base.versao + 1 });
     });
-    for (const grupo of ["escolar_precos", "escolar_originais"]) {
+    for (const grupo of ["escolar_precos", "escolar_originais", "escolar_detalhes"]) {
       const sub = collection(ref, grupo);
       let pagina;
       do {
@@ -727,31 +743,41 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
         let depois = cursor
           ? await memorizar("cursor:" + cursor, () => obter(doc(refs.orcamentos, cursor)))
           : null;
-        const porPagina = 30;
-        // Compatível com as regras atuais: cada consulta aceita até 21 documentos.
-        const docs = [];
-        while (docs.length < porPagina + 1) {
-          const tamanhoLote = Math.min(21, porPagina + 1 - docs.length);
-          const lote = await listar(
-            query(
-              refs.orcamentos,
-              ...filtros,
-              ...(depois ? [startAfter(depois)] : []),
-              limit(tamanhoLote),
-            ),
-          );
-          docs.push(...lote.docs);
-          if (lote.size < tamanhoLote) break;
-          depois = lote.docs.at(-1);
-        }
-        const snap = { docs, size: docs.length };
+        const porPagina = 5;
+        const snap = await listar(
+          query(
+            refs.orcamentos,
+            ...filtros,
+            ...(depois ? [startAfter(depois)] : []),
+            limit(porPagina + 1),
+          ),
+        );
         for (const documento of snap.docs)
           guardarCache("cursor:" + documento.id, {
             ate: Date.now() + 120000,
             promessa: Promise.resolve(documento),
           });
         return {
-          registros: await Promise.all(snap.docs.slice(0, porPagina).map(lerOrcamento)),
+          registros: snap.docs.slice(0, porPagina).map((documento) => {
+            const dados = documento.data();
+            let status = dados.fase || "Aguardando revisão";
+            if (status === "Em revisão" && dados.resumoLista) {
+              status = dados.avisos?.length
+                ? "Aguardando revisão"
+                : dados.resumoLista.confirmados < dados.resumoLista.totalItens
+                  ? "Orçamento parcial"
+                  : "Orçamento completo";
+            } else if (status === "Em revisão") {
+              status = dados.avisos?.length ? "Aguardando revisão" : "Orçamento salvo";
+            }
+            return {
+              ...dados,
+              id: documento.id,
+              criadoEm: dados.criadoEm?.toDate?.().toISOString() || new Date().toISOString(),
+              resumo: dados.resumoLista || null,
+              status,
+            };
+          }),
           proximo: snap.size > porPagina ? snap.docs[porPagina - 1].id : null,
         };
       });

@@ -44,7 +44,16 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/escolar_produtos/$(request.resource.data.produtoId));
     }
     function orcamentoEscolarValido(d) {
-      return d.keys().hasOnly(['dono','cliente','criadoEm','arquivos','itens','tabela','avisos','fase','versao','desconto','numero','colegio','turma','validade','observacao','telefone']) &&
+      return d.keys().hasOnly(['dono','cliente','criadoEm','arquivos','itens','tabela','avisos','fase','versao','desconto','numero','colegio','turma','validade','observacao','telefone','resumoLista']) &&
+        (!('resumoLista' in d) || (d.resumoLista is map &&
+          d.resumoLista.keys().hasOnly(['subtotalCentavos','descontoCentavos','totalItens','confirmados','confirmar','naoIdentificados','totalCentavos']) &&
+          d.resumoLista.subtotalCentavos is int && d.resumoLista.subtotalCentavos >= 0 &&
+          d.resumoLista.descontoCentavos is int && d.resumoLista.descontoCentavos >= 0 &&
+          d.resumoLista.totalItens is int && d.resumoLista.totalItens >= 0 && d.resumoLista.totalItens <= 150 &&
+          d.resumoLista.confirmados is int && d.resumoLista.confirmados >= 0 &&
+          d.resumoLista.confirmar is int && d.resumoLista.confirmar >= 0 &&
+          d.resumoLista.naoIdentificados is int && d.resumoLista.naoIdentificados >= 0 &&
+          d.resumoLista.totalCentavos is int && d.resumoLista.totalCentavos >= 0)) &&
         (!('desconto' in d) || (d.desconto is map && d.desconto.keys().hasOnly(['tipo','valor']) &&
           d.desconto.tipo in ['real','percentual'] && d.desconto.valor is int && d.desconto.valor >= 0 &&
           (d.desconto.tipo == 'real' && d.desconto.valor <= 1000000 || d.desconto.tipo == 'percentual' && d.desconto.valor <= 10000))) &&
@@ -123,6 +132,18 @@ service cloud.firestore {
           request.resource.data.dados is string && request.resource.data.dados.size() <= 320000;
         allow update: if false;
         allow delete: if podeVerEscolar(orcamentoEscolar(id)) && orcamentoEscolar(id).fase == 'Excluindo';
+      }
+      match /escolar_detalhes/{detalheId} {
+        allow get: if detalheId == 'itens' && podeVerEscolar(orcamentoEscolar(id));
+        allow list: if detalheId == 'itens' && request.query.limit <= 100 &&
+          podeVerEscolar(orcamentoEscolar(id)) && orcamentoEscolar(id).fase == 'Excluindo';
+        allow create, update: if detalheId == 'itens' && podeVerEscolar(orcamentoEscolar(id)) &&
+          getAfter(/databases/$(database)/documents/escolar_orcamentos/$(id)).data.fase == 'Em revisão' &&
+          getAfter(/databases/$(database)/documents/escolar_orcamentos/$(id)).data.versao == orcamentoEscolar(id).versao + 1 &&
+          request.resource.data.keys().hasOnly(['itens']) && request.resource.data.itens is list &&
+          request.resource.data.itens.size() <= 150;
+        allow delete: if detalheId == 'itens' && podeVerEscolar(orcamentoEscolar(id)) &&
+          orcamentoEscolar(id).fase == 'Excluindo';
       }
     }
     match /usuarios/{uid} {

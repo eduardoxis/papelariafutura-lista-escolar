@@ -444,7 +444,20 @@ async function pdfOrcamento(itens, avisos, orcamento) {
 export function iniciarEscolar(isAdmin, endpoint) {
   iniciarPaginacaoTabelas();
   const acessar = endpoint;
-  endpoint = (...args) => withLoading(() => acessar(...args), "Processando lista escolar");
+  endpoint = (...args) => {
+    const textos = {
+      orcamentos: "Carregando listas escolares",
+      orcamento: "Abrindo dados da lista",
+      catalogo: "Carregando catálogo escolar",
+      produtos_pagina: "Carregando produtos",
+      identificar: "Conferindo materiais",
+      arquivo: "Abrindo arquivo da lista",
+    };
+    return withLoading(
+      () => acessar(...args),
+      textos[args[0]] || "Carregando dados",
+    );
+  };
   const cliente = document.getElementById("page-listas-escolares");
   const produtosPage = document.getElementById("page-produtos-escolares");
   const registrosPage = document.getElementById("page-orcamentos-escolares");
@@ -1642,7 +1655,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
         .map(
           (o) => `<tr>
         <td><strong>${esc(o.cliente || "—")}</strong></td><td>${esc(o.colegio || "—")}</td><td>${esc(o.turma || "—")}</td><td class="td-data-col">${dataLista.format(new Date(o.criadoEm))}</td>
-        <td class="col-right td-valor-col"><strong>${dinheiro(o.resumo.totalCentavos)}</strong></td>
+        <td class="col-right td-valor-col"><strong>${o.resumo ? dinheiro(o.resumo.totalCentavos) : '<span title="O total será carregado ao abrir a lista">Abra para ver</span>'}</strong></td>
         <td><span class="badge ${["Finalizado", "Orçamento completo"].includes(o.status) ? "badge--aprovada" : o.status === "Cancelado" ? "badge--recusada" : "badge--expirada"}">${esc(o.status)}</span></td>
         <td class="td-actions-col col-center"><div class="td-actions-wrap td-actions-wrap--cotacoes"><button type="button" class="btn-action btn-action--view" data-es="abrir-orcamento" ${dados(o.id)}><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/></svg>Abrir</button>
           <button type="button" class="btn-action btn-action--send" data-es="enviar-salvo" ${dados(o.id)} title="Enviar ao cliente" aria-label="Enviar orçamento ao cliente"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M2 4h16v12H2V4zm1 1 7 5 7-5H3zm14 2-7 5-7-5v8h14V7z"/></svg>Enviar</button>
