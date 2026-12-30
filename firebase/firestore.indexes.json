@@ -13,6 +13,20 @@
       ],
       "collectionGroup": "escolar_orcamentos",
       "queryScope": "COLLECTION"
+    },
+    {
+      "fields": [
+        {
+          "fieldPath": "dono",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "criadoEm",
+          "order": "DESCENDING"
+        }
+      ],
+      "collectionGroup": "escolar_listas_resumo",
+      "queryScope": "COLLECTION"
     }
   ],
   "fieldOverrides": [

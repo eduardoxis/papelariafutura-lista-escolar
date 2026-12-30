@@ -157,5 +157,34 @@ service cloud.firestore {
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['roles', 'role']));
       allow delete: if ehAdmin();
     }
+    match /escolar_listas_resumo/{id} {
+      allow get: if request.auth != null && (resource.data.dono == request.auth.uid || ehAdmin());
+      allow list: if request.query.limit <= 6 && request.auth != null &&
+        (resource.data.dono == request.auth.uid || ehAdmin());
+      allow create, update: if request.auth != null &&
+        request.resource.data.dono == getAfter(/databases/$(database)/documents/escolar_orcamentos/$(id)).data.dono &&
+        (request.resource.data.dono == request.auth.uid || ehAdmin()) &&
+        request.resource.data.keys().hasOnly(['dono','cliente','colegio','turma','criadoEm','fase','versao','avisos','resumoLista']) &&
+        request.resource.data.cliente is string && request.resource.data.cliente.size() <= 100 &&
+        request.resource.data.colegio is string && request.resource.data.colegio.size() <= 100 &&
+        request.resource.data.turma is string && request.resource.data.turma.size() <= 100 &&
+        request.resource.data.fase is string && request.resource.data.versao is int &&
+        request.resource.data.avisos is list && request.resource.data.avisos.size() <= 40 &&
+        (!('resumoLista' in request.resource.data) || request.resource.data.resumoLista == null ||
+          (request.resource.data.resumoLista is map &&
+           request.resource.data.resumoLista.keys().hasOnly(['subtotalCentavos','descontoCentavos','totalItens','confirmados','confirmar','naoIdentificados','totalCentavos']) &&
+           request.resource.data.resumoLista.totalCentavos is int && request.resource.data.resumoLista.totalCentavos >= 0));
+      allow delete: if request.auth != null && (resource.data.dono == request.auth.uid || ehAdmin()) &&
+        get(/databases/$(database)/documents/escolar_orcamentos/$(id)).data.fase == 'Excluindo';
+    }
+    match /escolar_config/{id} {
+      allow get: if request.auth != null &&
+        (id.matches('^resumos-v1-[a-zA-Z0-9_-]{12,128}$') || resource.data.dono == request.auth.uid);
+      allow list: if false;
+      allow create, update: if request.auth != null && id.matches('^resumos-v1-[a-zA-Z0-9_-]{12,128}$') &&
+        request.resource.data.keys().hasOnly(['dono','concluido']) &&
+        request.resource.data.dono == request.auth.uid && request.resource.data.concluido == true;
+      allow delete: if false;
+    }
   }
 }

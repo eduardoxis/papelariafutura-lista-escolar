@@ -131,6 +131,8 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
     produtos: collection(db, "escolar_produtos"),
     chaves: collection(db, "escolar_chaves"),
     orcamentos: collection(db, "escolar_orcamentos"),
+    resumos: collection(db, "escolar_listas_resumo"),
+    config: collection(db, "escolar_config"),
     associacoes: collection(db, "escolar_associacoes"),
   };
   const produto = (id) => doc(refs.produtos, id);
@@ -168,6 +170,48 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
   }
   const obterHistorico = (ref) => memorizar("historico:" + ref.path, () => obter(ref));
   const cursoresProdutos = new Map();
+  let migracaoResumos;
+  const resumoDocumento = (dados) => ({
+    dono: dados.dono,
+    cliente: dados.cliente || "",
+    colegio: dados.colegio || "",
+    turma: dados.turma || "",
+    criadoEm: dados.criadoEm,
+    fase: dados.fase || "Aguardando revisão",
+    versao: dados.versao || 1,
+    avisos: Array.isArray(dados.avisos) ? dados.avisos : [],
+    resumoLista: dados.resumoLista || null,
+  });
+  async function garantirResumosLegados(usuario) {
+    if (!migracaoResumos) {
+      migracaoResumos = (async () => {
+        const marcador = doc(refs.config, "resumos-v1-" + usuario.uid);
+        if ((await obter(marcador)).exists()) return;
+        let depois = null;
+        while (true) {
+          const filtros = !isAdmin ? [where("dono", "==", usuario.uid)] : [];
+          filtros.push(orderBy("criadoEm", "desc"));
+          const lote = await listar(
+            query(refs.orcamentos, ...filtros, ...(depois ? [startAfter(depois)] : []), limit(20)),
+          );
+          if (!lote.size) break;
+          const batch = writeBatch(db);
+          for (const registro of lote.docs)
+            batch.set(doc(refs.resumos, registro.id), resumoDocumento(registro.data()));
+          await batch.commit();
+          if (lote.size < 20) break;
+          depois = lote.docs.at(-1);
+        }
+        const batch = writeBatch(db);
+        batch.set(marcador, { dono: usuario.uid, concluido: true });
+        await batch.commit();
+      })().catch((erro) => {
+        migracaoResumos = null;
+        throw erro;
+      });
+    }
+    return migracaoResumos;
+  }
   function invalidarMutacao(op) {
     if (op.startsWith("produto_")) {
       limparCache();
@@ -491,6 +535,7 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
       };
       tx.set(doc(ref, "escolar_detalhes", "itens"), { itens });
       tx.update(ref, alteracoesSalvas);
+      tx.set(doc(refs.resumos, ref.id), resumoDocumento({ ...base, ...alteracoesSalvas }));
     });
     return lerOrcamento({
       id: ref.id,
@@ -504,7 +549,11 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
     await runTransaction(db, async (tx) => {
       const anterior = await tx.get(ref);
       const base = versaoAtual(anterior, versao);
-      if (base.fase !== "Excluindo") tx.update(ref, { fase: "Excluindo", versao: base.versao + 1 });
+      if (base.fase !== "Excluindo") {
+        const atualizado = { fase: "Excluindo", versao: base.versao + 1 };
+        tx.update(ref, atualizado);
+        tx.set(doc(refs.resumos, ref.id), resumoDocumento({ ...base, ...atualizado }));
+      }
     });
     for (const grupo of ["escolar_precos", "escolar_originais", "escolar_detalhes"]) {
       const sub = collection(ref, grupo);
@@ -516,6 +565,7 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
         if (pagina.size) await batch.commit();
       } while (pagina.size === 100);
     }
+    await deleteDoc(doc(refs.resumos, ref.id));
     await deleteDoc(ref);
     return {};
   }
@@ -732,28 +782,40 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
           fase: "Processando",
           versao: 1,
         });
+        tx.set(doc(refs.resumos, ref.id), {
+          dono: usuario.uid,
+          cliente: nome.slice(0, 100),
+          colegio: "",
+          turma: "",
+          criadoEm: serverTimestamp(),
+          fase: "Processando",
+          versao: 1,
+          avisos: [],
+          resumoLista: null,
+        });
         return { id: ref.id, versao: 1 };
       });
     },
     async orcamentos({ cursor, apenasMeus, tamanho, atualizar }, _sinal, usuario) {
       if (atualizar) limparCache();
+      await garantirResumosLegados(usuario);
       return memorizar("orcamentos:" + JSON.stringify([cursor, apenasMeus, tamanho]), async () => {
         const filtros = !isAdmin || apenasMeus ? [where("dono", "==", usuario.uid)] : [];
         filtros.push(orderBy("criadoEm", "desc"));
         let depois = cursor
-          ? await memorizar("cursor:" + cursor, () => obter(doc(refs.orcamentos, cursor)))
+          ? await memorizar("cursor-resumo:" + cursor, () => obter(doc(refs.resumos, cursor)))
           : null;
         const porPagina = 5;
         const snap = await listar(
           query(
-            refs.orcamentos,
+            refs.resumos,
             ...filtros,
             ...(depois ? [startAfter(depois)] : []),
             limit(porPagina + 1),
           ),
         );
         for (const documento of snap.docs)
-          guardarCache("cursor:" + documento.id, {
+          guardarCache("cursor-resumo:" + documento.id, {
             ate: Date.now() + 120000,
             promessa: Promise.resolve(documento),
           });
@@ -808,10 +870,12 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
       await runTransaction(db, async (tx) => {
         const base = versaoAtual(await tx.get(ref), versao);
         if (base.fase === "Excluindo") throw new Error("Este orçamento está em exclusão.");
-        tx.update(ref, {
+        const atualizado = {
           fase: status === "Aguardando revisão" ? "Em revisão" : status,
           versao: versao + 1,
-        });
+        };
+        tx.update(ref, atualizado);
+        tx.set(doc(refs.resumos, ref.id), resumoDocumento({ ...base, ...atualizado }));
       });
       return lerOrcamento(await obter(ref));
     },
