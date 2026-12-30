@@ -24,6 +24,7 @@ Formato:
 }
 
 Regras obrigatórias:
+- Se receber imagem ou PDF, faça até 5 passagens independentes de leitura visual do documento. Compare os resultados linha por linha e coluna por coluna para conferir se todos os materiais e quantidades foram capturados. Use menos passagens se já tiver certeza antes; nunca invente texto ilegível e registre as dúvidas em avisos.
 - Preencha "telefone" somente com o número do cliente com DDD, se informado; caso contrário use "". Nunca use o telefone do colégio ou da loja como contato do cliente.
 - Leia cada linha e coluna separadamente. A quantidade pertence somente ao material da mesma linha.
 - Separe produtos diferentes, inclusive exemplos como 1 pincel nº 4 e 1 pincel nº 6.
