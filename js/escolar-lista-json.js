@@ -7,7 +7,6 @@ import {
   limparNomeMaterial,
   normalizar,
 } from "./escolar-core.js";
-import { colegioSomenteColetivo } from "./escolar-colegios.js";
 
 export const PROMPT_LISTA_ESCOLAR = `Transforme a lista escolar que vou anexar (foto, imagem, PDF ou texto) em um ARQUIVO .json para importar no sistema da Papelaria Futura.
 
@@ -35,8 +34,7 @@ Regras obrigatórias:
 - Quantidade é um número sem aspas, em unidades reais (2 significa dois; 0.5 significa meio). Se não for legível, omita a quantidade e informe o problema em avisos; o sistema usará 1 para conferência.
 - Não junte materiais nem elimine repetições por conta própria.
 - Não inclua títulos, endereços, telefones, logotipos, totais ou orientações como produtos.
-- Identifique a seção de cada item: COLETIVO, INDIVIDUAL, ESPECÍFICOS, AVIAMENTOS, HIGIENE ou NÃO INFORMADA.
-- Para o Colégio CVO / Vovó Olívia, inclua SOMENTE os materiais de uso coletivo. Exclua uso individual, específicos, aviamentos e higiene.
+- Identifique a seção de cada item: COLETIVO, INDIVIDUAL, ESPECÍFICOS, AVIAMENTOS, HIGIENE ou NÃO INFORMADA. Inclua todos os materiais visíveis de todas as seções; não descarte itens por serem individuais ou pertencerem a outra seção.
 - Não invente produtos, preços nem trechos cobertos ou ilegíveis. Descreva as dúvidas em avisos.
 - Se existir um preço explícito no documento, pode informar "valorUnitario" como número em reais. Caso contrário, omita: o sistema pesquisa os preços no catálogo.
 - Os textos devem ter acentuação correta e letras maiúsculas; mantenha as chaves do formato em minúsculas.
@@ -112,18 +110,9 @@ export function lerListaEscolarJson(texto, { colegio = "" } = {}) {
         .map((v) => v.trim().slice(0, 220))
         .filter(Boolean)
     : [];
-  const coletivo = colegioSomenteColetivo(colegio + " " + cadastro.colegio);
-  let excluidos = 0;
-  const itens = registros.flatMap((r, i) => {
+  const itens = registros.map((r, i) => {
     if (!r || typeof r !== "object" || Array.isArray(r))
       throw Error(`Material ${i + 1}: formato inválido.`);
-    if (
-      coletivo &&
-      !/\bcoletiv[oa]s?\b/.test(normalizar(r.secao ?? objeto.secao ?? ""))
-    ) {
-      excluidos++;
-      return [];
-    }
     const descricao = r.descricao ?? r.nome ?? r.texto;
     if (typeof descricao !== "string" || !descricao.trim())
       throw Error(`Material ${i + 1}: informe a descrição.`);
@@ -155,26 +144,16 @@ export function lerListaEscolarJson(texto, { colegio = "" } = {}) {
         throw Error(`Material ${i + 1}: valor unitário inválido.`);
       }
     }
-    return [
-      {
-        texto: nome,
-        original: descricao.trim().slice(0, 300),
-        quantidade,
-        unidade: unidade || "UN",
-        unidadeInferida: !unidade,
-        ...(faltaQuantidade ? { quantidadePadrao: true } : {}),
-        precoManualCentavos,
-        emFalta: r.emFalta === true,
-      },
-    ];
+    return {
+      texto: nome,
+      original: descricao.trim().slice(0, 300),
+      quantidade,
+      unidade: unidade || "UN",
+      unidadeInferida: !unidade,
+      ...(faltaQuantidade ? { quantidadePadrao: true } : {}),
+      precoManualCentavos,
+      emFalta: r.emFalta === true,
+    };
   });
-  if (excluidos)
-    avisos.unshift(
-      `Colégio CVO: ${excluidos} material(is) fora da seção coletiva ou sem seção foram excluídos da importação.`,
-    );
-  if (!itens.length)
-    throw Error(
-      'Nenhum material coletivo identificado. Para o CVO, informe secao: "COLETIVO" nos materiais de uso coletivo.',
-    );
   return { itens, cadastro, avisos: avisos.slice(0, 40) };
 }
