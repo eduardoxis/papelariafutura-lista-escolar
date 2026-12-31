@@ -1275,6 +1275,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
       const produto =
         estado.produtosRevisao.find((p) => p.id === id) ||
         (id && estado.revisaoEm?.produtoId === id ? estado.revisaoEm : null);
+      if (produto) dialog.querySelector('[name="texto"]').value = produto.nome;
       const preco = produto?.precoCatalogoCentavos ?? produto?.valorCentavos;
       dialog.querySelector("[name=precoManual]").value =
         preco != null ? (preco / 100).toFixed(2).replace(".", ",") : "";
